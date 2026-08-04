@@ -24,9 +24,9 @@ See [`FEATURES.md`](FEATURES.md) for the shipped-vs-planned feature list and
 
 The mobile app (React Native) is not yet in the repo. Cloud deployment
 (EC2 + S3 + CloudFront) shipped in MOB-3, but the infrastructure was
-**decommissioned on 2026-08-04** — the host was terminated and its resources
-deleted, and both deploy workflows are disarmed to `workflow_dispatch`-only. A
-single EBS snapshot of the production database survives. See
+**decommissioned on 2026-08-04** — the host was terminated and every associated
+resource deleted, including the final database snapshot, and both deploy workflows
+are disarmed to `workflow_dispatch`-only. No production data remains. See
 [`OPERATIONS.md`](OPERATIONS.md#production-decommissioned-2026-08-04).
 
 ## Backend (Laravel)

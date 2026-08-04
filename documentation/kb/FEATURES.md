@@ -20,4 +20,4 @@
 | Hire / barter transactions      | Planned  | Money or trade for goods, stays, experiences                |
 | Search & discovery              | Planned  | Find skills by location/category                            |
 | React Native mobile app         | Planned  | `app/` — primary client per product vision                  |
-| AWS deployment (CloudFront)     | Shipped (MOB-3), **decommissioned 2026-08-04** | Single EC2 + S3 + CloudFront; infrastructure deleted and deploy workflows disarmed. One DB snapshot survives — see OPERATIONS.md |
+| AWS deployment (CloudFront)     | Shipped (MOB-3), **decommissioned 2026-08-04** | Single EC2 + S3 + CloudFront; all infrastructure and data deleted, deploy workflows disarmed — see OPERATIONS.md |

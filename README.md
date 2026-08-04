@@ -25,9 +25,9 @@ The mobile app (React Native) is a future ticket. AWS deployment (EC2 + S3 +
 CloudFront) is wired up in MOB-3 — see
 [`documentation/specs/2026-06-18-MOB-3-aws-cloudfront-deploy.md`](documentation/specs/2026-06-18-MOB-3-aws-cloudfront-deploy.md).
 
-> **Production was decommissioned on 2026-08-04** to stop AWS costs. The host was
-> terminated and its resources deleted; a single EBS snapshot of the database
-> survives. Local development is unaffected — see
+> **Production was decommissioned on 2026-08-04** to stop AWS costs. The host and
+> every associated resource were deleted, including the final database snapshot —
+> no production data remains. Local development is unaffected — see
 > [`documentation/kb/OPERATIONS.md`](documentation/kb/OPERATIONS.md#production-decommissioned-2026-08-04)
 > for exactly what survives and what a rebuild involves.
 
