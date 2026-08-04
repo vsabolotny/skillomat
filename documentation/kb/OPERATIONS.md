@@ -25,22 +25,18 @@ with their access keys, and the 7 automated nightly snapshots.
 
 ### What survives
 
-**One EBS snapshot** — the sole remaining copy of the production database. Tagged
-`Name=skillomat-pre-shutdown-2026-08-04` / `retain=permanent`, 30 GB, taken *after*
-a clean `docker compose down`, so it is application-consistent rather than merely
-crash-consistent. It is not managed by any lifecycle policy and will not age out.
+**Nothing.** The pre-shutdown snapshot was deleted on 2026-08-04 as the final step
+of the teardown, so no copy of the production database exists in any form.
 
-```bash
-export AWS_PROFILE=drinkwise AWS_REGION=eu-central-1
-aws ec2 describe-snapshots --owner-ids self \
-  --filters Name=tag:retain,Values=permanent Name=tag:app,Values=skillomat \
-  --query 'Snapshots[].[SnapshotId,StartTime,Description]' --output text
-```
+Every user account, Google SSO link and profile created before 2026-08-04 is
+**permanently unrecoverable**. A rebuild starts from an empty database — Laravel's
+migrations will create the schema fresh on first boot.
 
-**Do not delete this snapshot** unless you accept permanently losing every account,
-Google SSO link and profile created before 2026-08-04.
+For the record, what was deleted: `snap-01d464a8ada997cea`, 30 GB, taken
+2026-08-04 09:35 UTC from the production root volume after a clean
+`docker compose down`.
 
-Residual cost is roughly **$1/month** for that snapshot. Everything else is $0.
+Skillomat's AWS cost is now **$0**.
 
 Also still present, now inert: the GitHub Actions secrets (`AWS_DEPLOY_ACCESS_KEY`,
 `EC2_INSTANCE_ID`, `CLOUDFRONT_DISTRIBUTION_ID`, `S3_BUCKET`, `CLOUDFRONT_URL`,
@@ -56,9 +52,8 @@ new EC2 host, security group, SSM role, Elastic IP, S3 bucket, CloudFront
 distribution, and fresh IAM deploy credentials (the old keys are deleted, so the
 GitHub secrets must be re-issued).
 
-To recover the existing data rather than starting empty, create a volume from the
-surviving snapshot in the target AZ and mount it on the new host before first boot,
-so Docker finds the existing `mysql-data` contents. Then restore the `push:`
+There is no data to restore, so a rebuilt host starts with an empty database and
+lets the entrypoint run migrations on first boot. Then restore the `push:`
 triggers in both deploy workflows — each keeps its original trigger block verbatim
 in a header comment.
 

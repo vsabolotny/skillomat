@@ -10,7 +10,8 @@ Local development runs entirely through the root
 > **Decommissioned as of 2026-08-04.** The EC2 host was terminated and the
 > Elastic IP, EBS volume, CloudFront distribution, S3 bucket, security group and
 > IAM users were all deleted; both deploy workflows are `workflow_dispatch`-only.
-> One EBS snapshot of the production database survives. The description below is
+> The final database snapshot was deleted too, so no production data remains. The
+> description below is
 > the architecture **as it was**, and is what a rebuild would recreate — see
 > [`documentation/kb/OPERATIONS.md`](../documentation/kb/OPERATIONS.md#production-decommissioned-2026-08-04).
 
