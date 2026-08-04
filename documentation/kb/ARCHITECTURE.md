@@ -9,9 +9,8 @@ marketing landing page (MOB-11), the profile page (MOB-14), and the AWS
 deployment (MOB-3). The marketplace domain itself — skill listings, hire/barter
 transactions, search — is not built yet.
 
-> Sections below are accurate for deployment and layout as of PR #15. The
-> backend model/route detail predates MOB-2/MOB-14 and is due a refresh — see
-> [`FEATURES.md`](FEATURES.md) for the authoritative shipped-feature list.
+See [`FEATURES.md`](FEATURES.md) for the shipped-vs-planned feature list and
+[`OPERATIONS.md`](OPERATIONS.md) for deploy and runtime detail.
 
 ## Monorepo layout
 
@@ -34,19 +33,39 @@ The mobile app (React Native) is not yet in the repo. Cloud deployment
 - **Entry / routing:** `backend/bootstrap/app.php` registers `routes/web.php`,
   `routes/api.php` (prefix `/api`), and `routes/console.php`. JSON error rendering
   is enabled for `api/*` paths.
-- **Controllers:** `backend/app/Http/Controllers/`.
-- **Models:** only the default Laravel `User` model exists
-  (`backend/app/Models/User.php`). No marketplace models yet.
-- **Migrations:** Laravel defaults only (`users`, `cache`, `jobs` tables under
-  `backend/database/migrations/`). Run on container start by the entrypoint.
+- **Controllers:** `backend/app/Http/Controllers/`, with auth controllers under
+  `Http/Controllers/Auth/` (`RegisteredUserController`,
+  `AuthenticatedSessionController`, `PasswordResetLinkController`,
+  `NewPasswordController`, `GoogleController`).
+- **Models:** `User` only (`backend/app/Models/User.php`) — fillable
+  `name`, `email`, `password`, `google_id`; `password` and `remember_token`
+  hidden. Uses Sanctum's `HasApiTokens` for API auth, and overrides
+  `sendPasswordResetNotification` so reset links point at the SPA rather than a
+  Blade view. No marketplace models yet.
+- **Migrations** (`backend/database/migrations/`, run on container start by the
+  entrypoint): Laravel defaults (`users`, `cache`, `jobs`), plus
+  `personal_access_tokens` (Sanctum) and `add_auth_columns_to_users_table` —
+  which adds a nullable unique `google_id` and makes `password` nullable, since
+  Google-only accounts never set a local password.
 
 ### API routes
 
-| Method | Path          | Controller                  | Description                                   |
-| ------ | ------------- | --------------------------- | --------------------------------------------- |
-| GET    | `/api/health` | `HealthController@show`     | Pings MySQL; returns status + DB connectivity |
-| GET    | `/up`         | (framework health)          | Laravel's built-in health route               |
-| GET    | `/`           | closure → `welcome` view    | Default Laravel welcome page (scaffold)        |
+All under the `/api` prefix. Auth routes are rate-limited; `/me` and `/logout`
+require a Sanctum token.
+
+| Method | Path                         | Controller                              | Throttle | Description                                   |
+| ------ | ---------------------------- | --------------------------------------- | -------- | --------------------------------------------- |
+| GET    | `/api/health`                | `HealthController@show`                 | —        | Pings MySQL; returns status + DB connectivity |
+| POST   | `/api/auth/register`         | `RegisteredUserController@store`        | 10/min   | Create an account                             |
+| POST   | `/api/auth/login`            | `AuthenticatedSessionController@store`  | 10/min   | Email + password sign-in                      |
+| POST   | `/api/auth/forgot-password`  | `PasswordResetLinkController@store`     | 6/min    | Send the reset email (SES in prod)            |
+| POST   | `/api/auth/reset-password`   | `NewPasswordController@store`           | 6/min    | Complete a password reset                     |
+| GET    | `/api/auth/google/redirect`  | `GoogleController@redirect`             | —        | Start Google OAuth (Socialite)                |
+| GET    | `/api/auth/google/callback`  | `GoogleController@callback`             | —        | Google OAuth return; must match `GOOGLE_REDIRECT_URI` |
+| GET    | `/api/auth/me`               | closure → `$request->user()`            | auth     | Current user                                  |
+| POST   | `/api/auth/logout`           | `AuthenticatedSessionController@destroy`| auth     | Revoke the token                              |
+| GET    | `/up`                        | (framework health)                      | —        | Laravel's built-in health route               |
+| GET    | `/`                          | closure → `welcome` view                | —        | Default Laravel welcome page (scaffold)        |
 
 `GET /api/health` returns `{"status":"ok","database":"connected"}` (HTTP 200) when
 MySQL responds to `SELECT 1`, or `{"status":"degraded","database":"unreachable"}`
@@ -63,6 +82,8 @@ MySQL responds to `SELECT 1`, or `{"status":"degraded","database":"unreachable"}
     bar is auth-aware via `useAuth`. Signed-out CTAs point to `/register` / `/login`.
   - `/login`, `/register`, `/forgot-password`, `/reset-password`,
     `/auth/google/callback` — auth pages; shared styles in `pages/auth.css`.
+  - `/profile` → `ProfilePage.tsx` — user profile page (MOB-14); static copy in
+    `profileContent.ts`.
 - **Components:** `web/src/components/HealthStatus.tsx` fetches `/api/health` on
   mount and renders a status badge (`loading` / `connected` / `unreachable`),
   styled by `HealthStatus.css`. It is a reusable component, no longer mounted on
