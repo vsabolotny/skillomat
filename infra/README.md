@@ -7,6 +7,12 @@ Local development runs entirely through the root
 
 ## Production (MOB-3) — single EC2 host + S3/CloudFront
 
+> **Stopped as of 2026-08-04.** The EC2 host is stopped, the CloudFront
+> distribution is disabled, and both deploy workflows are `workflow_dispatch`-only.
+> Nothing was deleted — the volume, Elastic IP, S3 bucket and snapshots are
+> retained. Restart runbook:
+> [`documentation/kb/OPERATIONS.md`](../documentation/kb/OPERATIONS.md#production-stopped-2026-08-04).
+
 The first public deployment is **not** Terraform — it is a lean, manually
 provisioned MVP: one EC2 host runs the Laravel API + MySQL via
 [`docker-compose.prod.yml`](../docker-compose.prod.yml), the React build lives in S3,

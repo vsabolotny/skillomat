@@ -25,12 +25,17 @@ The mobile app (React Native) is a future ticket. AWS deployment (EC2 + S3 +
 CloudFront) is wired up in MOB-3 — see
 [`documentation/specs/2026-06-18-MOB-3-aws-cloudfront-deploy.md`](documentation/specs/2026-06-18-MOB-3-aws-cloudfront-deploy.md).
 
+> **Production is currently stopped (2026-08-04)** to avoid running up AWS costs.
+> Nothing was deleted and local development is unaffected — see
+> [`documentation/kb/OPERATIONS.md`](documentation/kb/OPERATIONS.md#production-stopped-2026-08-04)
+> for what is retained and how to bring it back.
+
 ## Tech stack
 
 - **Backend:** PHP 8.4, Laravel 13, MySQL 8.4
 - **Web:** React 19, Vite, TypeScript
 - **Local orchestration:** Docker Compose
-- **Cloud (later):** AWS, CloudFront
+- **Cloud:** AWS (EC2 + S3 + CloudFront) — shipped in MOB-3, currently stopped
 
 ## Quick start (Docker)
 

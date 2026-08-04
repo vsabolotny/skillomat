@@ -1,11 +1,21 @@
 name: Deploy Web
 
+# Auto-deploy is DISARMED (2026-08-04). Production is intentionally stopped and the
+# CloudFront distribution (`secrets.CLOUDFRONT_DISTRIBUTION_ID`) is disabled, so
+# publishing a new SPA build would upload to a bucket nothing is serving from. The
+# job below is unchanged and still works; only the trigger is removed.
+#
+# Re-enable by deleting this comment and restoring the `push:` block verbatim:
+#
+#   push:
+#     branches: [main]
+#     paths:
+#       - 'web/**'
+#       - '.github/workflows/deploy-web.yml'
+#
+# Re-enable the CloudFront distribution FIRST — see
+# documentation/kb/OPERATIONS.md → "Production stopped (2026-08-04)".
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'web/**'
-      - '.github/workflows/deploy-web.yml'
   workflow_dispatch:
 
 concurrency:
