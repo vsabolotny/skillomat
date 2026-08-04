@@ -1,6 +1,6 @@
 # Architecture
 
-<!-- Last updated: 2026-08-04 (PR #15) -->
+<!-- Last updated: 2026-08-04 (PR #16) -->
 
 Skillomat is a marketplace where travelers offer their skills for money, goods,
 stays, or experiences. This document describes the **current** state of the
@@ -23,10 +23,11 @@ See [`FEATURES.md`](FEATURES.md) for the shipped-vs-planned feature list and
 | `documentation/` | Markdown                      | Specs (`documentation/specs/`) and KB (`documentation/kb/`) |
 
 The mobile app (React Native) is not yet in the repo. Cloud deployment
-(EC2 + S3 + CloudFront) shipped in MOB-3 and is driven by the `deploy-backend` /
-`deploy-web` workflows — **currently stopped, with both workflows disarmed to
-`workflow_dispatch`-only**; see
-[`OPERATIONS.md`](OPERATIONS.md#production-stopped-2026-08-04).
+(EC2 + S3 + CloudFront) shipped in MOB-3, but the infrastructure was
+**decommissioned on 2026-08-04** — the host was terminated and its resources
+deleted, and both deploy workflows are disarmed to `workflow_dispatch`-only. A
+single EBS snapshot of the production database survives. See
+[`OPERATIONS.md`](OPERATIONS.md#production-decommissioned-2026-08-04).
 
 ## Backend (Laravel)
 

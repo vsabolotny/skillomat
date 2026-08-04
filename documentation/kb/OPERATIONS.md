@@ -1,89 +1,70 @@
 # Operations
 
-<!-- Last updated: 2026-08-04 (production stopped) -->
+<!-- Last updated: 2026-08-04 (PR #16, production decommissioned) -->
 
-## Production stopped (2026-08-04)
+## Production decommissioned (2026-08-04)
 
-**Skillomat is not running in production.** It was shut down deliberately to stop
-the AWS spend, not because of an incident. Nothing was deleted — the database, the
-Elastic IP and the SPA build are all intact, and the stack can be brought back
-with the runbook below.
+**Skillomat no longer has running production infrastructure.** It was torn down
+deliberately to stop AWS spend, not because of an incident. This went further than
+a stop: the instance was **terminated** and its resources **deleted**. Local
+development is unaffected.
 
-Everything runs in `eu-central-1`, in an AWS account **shared with DrinkWise** — so
-**always scope commands to an explicit Skillomat resource ID, never a wildcard or
-a bulk operation.** Skillomat resources carry the tag `app=skillomat`; DrinkWise's
-do not. Locally that account is the `drinkwise` CLI profile, *not* the default one.
+Everything lived in `eu-central-1`, in an AWS account **shared with DrinkWise** —
+so any future work here must **scope commands to explicit Skillomat resource IDs,
+never a wildcard or bulk operation.** Locally that account is the `drinkwise` CLI
+profile, *not* the default one.
 
-This repo is public, so concrete IDs are deliberately kept out of it (matching the
-`<id>.cloudfront.net` convention used in the MOB-3 spec). The instance and
-distribution IDs live in the GitHub Actions secrets `EC2_INSTANCE_ID` and
-`CLOUDFRONT_DISTRIBUTION_ID`; everything else is discoverable by tag.
+### Deleted
 
-| Resource | State |
-| --- | --- |
-| EC2 `skillomat-prod` (`secrets.EC2_INSTANCE_ID`) | **stopped** |
-| CloudFront (`secrets.CLOUDFRONT_DISTRIBUTION_ID`) | **disabled** |
-| DLM nightly snapshot policy | **disabled** |
-| Deploy workflows | **`workflow_dispatch` only** |
-| EBS root volume | retained (30 GB, holds the MySQL data) |
-| Elastic IP | retained, still associated |
-| S3 `skillomat-web-prod` | retained (SPA build) |
+EC2 instance (terminated), its 30 GB root EBS volume (`DeleteOnTermination`),
+the Elastic IP (released — the address is gone for good), the CloudFront
+distribution, the `skillomat-web-prod` S3 bucket, the `skillomat-ec2-sg` security
+group, the SSM instance profile and role, the `skillomat-dlm-role`, the nightly
+DLM snapshot policy, both IAM users (`skillomat-admin`, `skillomat-ci-deploy`)
+with their access keys, and the 7 automated nightly snapshots.
 
-**Pre-shutdown backup:** an on-demand snapshot tagged
-`Name=skillomat-pre-shutdown-2026-08-04` / `retain=permanent`, taken *after* a
-clean `docker compose down` — so it is application-consistent, not merely
-crash-consistent. Find it with:
+### What survives
+
+**One EBS snapshot** — the sole remaining copy of the production database. Tagged
+`Name=skillomat-pre-shutdown-2026-08-04` / `retain=permanent`, 30 GB, taken *after*
+a clean `docker compose down`, so it is application-consistent rather than merely
+crash-consistent. It is not managed by any lifecycle policy and will not age out.
 
 ```bash
+export AWS_PROFILE=drinkwise AWS_REGION=eu-central-1
 aws ec2 describe-snapshots --owner-ids self \
   --filters Name=tag:retain,Values=permanent Name=tag:app,Values=skillomat \
   --query 'Snapshots[].[SnapshotId,StartTime,Description]' --output text
 ```
 
-Because the DLM policy is disabled it no longer culls anything, so the existing
-automated snapshots are frozen as-is and will not age out.
+**Do not delete this snapshot** unless you accept permanently losing every account,
+Google SSO link and profile created before 2026-08-04.
 
-Residual cost is roughly **$7.50/month**: the Elastic IP (~$3.65 — AWS bills
-idle/attached public IPv4 either way), the 30 GB gp3 volume (~$2.90), and the
-retained snapshots (~$1). Compute is no longer billed.
+Residual cost is roughly **$1/month** for that snapshot. Everything else is $0.
 
-### Restarting production
+Also still present, now inert: the GitHub Actions secrets (`AWS_DEPLOY_ACCESS_KEY`,
+`EC2_INSTANCE_ID`, `CLOUDFRONT_DISTRIBUTION_ID`, `S3_BUCKET`, `CLOUDFRONT_URL`,
+the `GOOGLE_*` values). The AWS credentials among them are dead — their IAM users
+no longer exist. They are kept only as a record of which values a rebuild needs.
 
-The compose stack was brought down with `down` (not just stopped), so the host does
-**not** self-heal on boot — step 2 is required.
+### Bringing Skillomat back
 
-```bash
-export AWS_PROFILE=drinkwise AWS_REGION=eu-central-1
+There is no "start the instance" path any more — the infrastructure must be
+**recreated** by re-running the one-time provisioning runbook in
+[`documentation/specs/2026-06-18-MOB-3-aws-cloudfront-deploy.md`](../specs/2026-06-18-MOB-3-aws-cloudfront-deploy.md):
+new EC2 host, security group, SSM role, Elastic IP, S3 bucket, CloudFront
+distribution, and fresh IAM deploy credentials (the old keys are deleted, so the
+GitHub secrets must be re-issued).
 
-# Resolve the instance by tag rather than pasting an ID.
-IID=$(aws ec2 describe-instances \
-  --filters Name=tag:Name,Values=skillomat-prod Name=instance-state-name,Values=stopped \
-  --query 'Reservations[].Instances[].InstanceId' --output text)
-echo "$IID"   # sanity-check: exactly one ID, and it is NOT a drinkwise host
+To recover the existing data rather than starting empty, create a volume from the
+surviving snapshot in the target AZ and mount it on the new host before first boot,
+so Docker finds the existing `mysql-data` contents. Then restore the `push:`
+triggers in both deploy workflows — each keeps its original trigger block verbatim
+in a header comment.
 
-# 1. Start the host (the Elastic IP reassociates automatically).
-aws ec2 start-instances --instance-ids "$IID"
-aws ec2 wait instance-running --instance-ids "$IID"
-
-# 2. Bring the stack up (wait for the SSM agent to report Online first).
-aws ssm send-command \
-  --instance-ids "$IID" \
-  --document-name AWS-RunShellScript \
-  --parameters 'commands=["cd /opt/skillomat","docker compose -f docker-compose.prod.yml up -d"]'
-
-# 3. Re-enable CloudFront: get-distribution-config, set Enabled=true, then
-#    update-distribution --if-match <ETag>. Allow a few minutes for edge redeploy.
-
-# 4. Re-enable nightly snapshots (the policy described "Skillomat nightly ...").
-aws dlm get-lifecycle-policies --query 'Policies[].[PolicyId,State,Description]' --output text
-aws dlm update-lifecycle-policy --policy-id <skillomat-policy-id> --state ENABLED
-```
-
-Finally, restore the `push:` triggers in both deploy workflows — each file carries
-its original trigger block verbatim in a comment at the top.
-
-Verify with `curl https://<cloudfront-domain>/api/health`, which should return
-`{"status":"ok","database":"connected"}`.
+The Google OAuth client also needs its authorized redirect URI updated: a rebuilt
+CloudFront distribution gets a **new** domain, and `GOOGLE_REDIRECT_URI` must match
+it exactly (see the MOB-13 notes below).
 
 ## Local environment (Docker Compose)
 
@@ -130,10 +111,11 @@ GitHub runs GitGuardian secret scanning on PRs.
 
 ## Deploy workflows (MOB-3)
 
-> **Currently disarmed (2026-08-04).** Both workflows are `workflow_dispatch`-only
-> while production is stopped — see "Production stopped" above. The path filters
-> in the table below describe the `push → main` triggers as they were, and as they
-> will be again once restored; the job steps themselves are unchanged.
+> **Disarmed (2026-08-04).** Both workflows are `workflow_dispatch`-only, and the
+> infrastructure they deployed to no longer exists — see "Production
+> decommissioned" above. Their AWS credentials are dead too (the IAM users were
+> deleted). The table below describes the `push → main` triggers as they were, and
+> as they would be again after a rebuild; the job steps themselves are unchanged.
 
 Two path-filtered workflows fire on `push → main`:
 
