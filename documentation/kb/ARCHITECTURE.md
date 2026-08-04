@@ -1,11 +1,17 @@
 # Architecture
 
-<!-- Last updated: 2026-07-02 (PR #8) -->
+<!-- Last updated: 2026-08-04 (PR #15) -->
 
 Skillomat is a marketplace where travelers offer their skills for money, goods,
 stays, or experiences. This document describes the **current** state of the
-codebase, which is the initial setup (MOB-1) — a monorepo foundation with runnable
-backend and web skeletons. No marketplace domain logic exists yet.
+codebase: the monorepo foundation (MOB-1) plus authentication (MOB-2), the
+marketing landing page (MOB-11), the profile page (MOB-14), and the AWS
+deployment (MOB-3). The marketplace domain itself — skill listings, hire/barter
+transactions, search — is not built yet.
+
+> Sections below are accurate for deployment and layout as of PR #15. The
+> backend model/route detail predates MOB-2/MOB-14 and is due a refresh — see
+> [`FEATURES.md`](FEATURES.md) for the authoritative shipped-feature list.
 
 ## Monorepo layout
 
@@ -13,11 +19,15 @@ backend and web skeletons. No marketplace domain logic exists yet.
 | ----------- | ---------------------------------- | ---------------------------------------- |
 | `backend/`  | PHP 8.4, Laravel 13                | HTTP API, served by nginx + php-fpm      |
 | `web/`      | React 19, Vite, TypeScript         | Single-page app that consumes the API    |
-| `infra/`    | (placeholder)                      | AWS IaC, deferred to a later ticket      |
+| `infra/`    | Markdown notes                     | Cloud/deploy notes; Terraform still deferred |
+| `deploy/`   | Shell                              | Host-side deploy scripts (EC2 bootstrap, smoke tests) |
 | `documentation/` | Markdown                      | Specs (`documentation/specs/`) and KB (`documentation/kb/`) |
 
-The mobile app (React Native) and cloud deployment (AWS/CloudFront) are not yet
-in the repo.
+The mobile app (React Native) is not yet in the repo. Cloud deployment
+(EC2 + S3 + CloudFront) shipped in MOB-3 and is driven by the `deploy-backend` /
+`deploy-web` workflows — **currently stopped, with both workflows disarmed to
+`workflow_dispatch`-only**; see
+[`OPERATIONS.md`](OPERATIONS.md#production-stopped-2026-08-04).
 
 ## Backend (Laravel)
 
