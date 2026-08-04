@@ -20,4 +20,4 @@
 | Hire / barter transactions      | Planned  | Money or trade for goods, stays, experiences                |
 | Search & discovery              | Planned  | Find skills by location/category                            |
 | React Native mobile app         | Planned  | `app/` — primary client per product vision                  |
-| AWS deployment (CloudFront)     | Planned  | `infra/` — Terraform; RDS, ECS/Fargate, S3 + CloudFront     |
+| AWS deployment (CloudFront)     | Shipped (MOB-3), **stopped 2026-08-04** | Single EC2 + S3 + CloudFront; deploy workflows disarmed while stopped — see OPERATIONS.md |

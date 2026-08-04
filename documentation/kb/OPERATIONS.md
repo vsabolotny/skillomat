@@ -1,10 +1,94 @@
 # Operations
 
-<!-- Last updated: 2026-07-07 (PR #12) -->
+<!-- Last updated: 2026-08-04 (production stopped) -->
+
+## Production stopped (2026-08-04)
+
+**Skillomat is not running in production.** It was shut down deliberately to stop
+the AWS spend, not because of an incident. Nothing was deleted — the database, the
+Elastic IP and the SPA build are all intact, and the stack can be brought back
+with the runbook below.
+
+Everything runs in `eu-central-1`, in an AWS account **shared with DrinkWise** — so
+**always scope commands to an explicit Skillomat resource ID, never a wildcard or
+a bulk operation.** Skillomat resources carry the tag `app=skillomat`; DrinkWise's
+do not. Locally that account is the `drinkwise` CLI profile, *not* the default one.
+
+This repo is public, so concrete IDs are deliberately kept out of it (matching the
+`<id>.cloudfront.net` convention used in the MOB-3 spec). The instance and
+distribution IDs live in the GitHub Actions secrets `EC2_INSTANCE_ID` and
+`CLOUDFRONT_DISTRIBUTION_ID`; everything else is discoverable by tag.
+
+| Resource | State |
+| --- | --- |
+| EC2 `skillomat-prod` (`secrets.EC2_INSTANCE_ID`) | **stopped** |
+| CloudFront (`secrets.CLOUDFRONT_DISTRIBUTION_ID`) | **disabled** |
+| DLM nightly snapshot policy | **disabled** |
+| Deploy workflows | **`workflow_dispatch` only** |
+| EBS root volume | retained (30 GB, holds the MySQL data) |
+| Elastic IP | retained, still associated |
+| S3 `skillomat-web-prod` | retained (SPA build) |
+
+**Pre-shutdown backup:** an on-demand snapshot tagged
+`Name=skillomat-pre-shutdown-2026-08-04` / `retain=permanent`, taken *after* a
+clean `docker compose down` — so it is application-consistent, not merely
+crash-consistent. Find it with:
+
+```bash
+aws ec2 describe-snapshots --owner-ids self \
+  --filters Name=tag:retain,Values=permanent Name=tag:app,Values=skillomat \
+  --query 'Snapshots[].[SnapshotId,StartTime,Description]' --output text
+```
+
+Because the DLM policy is disabled it no longer culls anything, so the existing
+automated snapshots are frozen as-is and will not age out.
+
+Residual cost is roughly **$7.50/month**: the Elastic IP (~$3.65 — AWS bills
+idle/attached public IPv4 either way), the 30 GB gp3 volume (~$2.90), and the
+retained snapshots (~$1). Compute is no longer billed.
+
+### Restarting production
+
+The compose stack was brought down with `down` (not just stopped), so the host does
+**not** self-heal on boot — step 2 is required.
+
+```bash
+export AWS_PROFILE=drinkwise AWS_REGION=eu-central-1
+
+# Resolve the instance by tag rather than pasting an ID.
+IID=$(aws ec2 describe-instances \
+  --filters Name=tag:Name,Values=skillomat-prod Name=instance-state-name,Values=stopped \
+  --query 'Reservations[].Instances[].InstanceId' --output text)
+echo "$IID"   # sanity-check: exactly one ID, and it is NOT a drinkwise host
+
+# 1. Start the host (the Elastic IP reassociates automatically).
+aws ec2 start-instances --instance-ids "$IID"
+aws ec2 wait instance-running --instance-ids "$IID"
+
+# 2. Bring the stack up (wait for the SSM agent to report Online first).
+aws ssm send-command \
+  --instance-ids "$IID" \
+  --document-name AWS-RunShellScript \
+  --parameters 'commands=["cd /opt/skillomat","docker compose -f docker-compose.prod.yml up -d"]'
+
+# 3. Re-enable CloudFront: get-distribution-config, set Enabled=true, then
+#    update-distribution --if-match <ETag>. Allow a few minutes for edge redeploy.
+
+# 4. Re-enable nightly snapshots (the policy described "Skillomat nightly ...").
+aws dlm get-lifecycle-policies --query 'Policies[].[PolicyId,State,Description]' --output text
+aws dlm update-lifecycle-policy --policy-id <skillomat-policy-id> --state ENABLED
+```
+
+Finally, restore the `push:` triggers in both deploy workflows — each file carries
+its original trigger block verbatim in a comment at the top.
+
+Verify with `curl https://<cloudfront-domain>/api/health`, which should return
+`{"status":"ok","database":"connected"}`.
 
 ## Local environment (Docker Compose)
 
-`docker compose up --build` boots the full stack. There is no cloud deployment yet.
+Local development is unaffected by the production shutdown.
+`docker compose up --build` boots the full stack.
 
 | Service   | Image / build        | Host port | Container port | Notes                                   |
 | --------- | -------------------- | --------- | -------------- | --------------------------------------- |
@@ -45,6 +129,11 @@ files are never committed (only `.env.example`).
 GitHub runs GitGuardian secret scanning on PRs.
 
 ## Deploy workflows (MOB-3)
+
+> **Currently disarmed (2026-08-04).** Both workflows are `workflow_dispatch`-only
+> while production is stopped — see "Production stopped" above. The path filters
+> in the table below describe the `push → main` triggers as they were, and as they
+> will be again once restored; the job steps themselves are unchanged.
 
 Two path-filtered workflows fire on `push → main`:
 

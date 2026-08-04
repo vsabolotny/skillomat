@@ -1,12 +1,22 @@
 name: Deploy Backend
 
+# Auto-deploy is DISARMED (2026-08-04). Production is intentionally stopped — the
+# EC2 host (`secrets.EC2_INSTANCE_ID`) is in the `stopped` state, so an automatic
+# deploy would fail at the SSM send-command step against an unreachable host. The
+# job below is unchanged and still works; only the trigger is removed.
+#
+# Re-enable by deleting this comment and restoring the `push:` block verbatim:
+#
+#   push:
+#     branches: [main]
+#     paths:
+#       - 'backend/**'
+#       - 'docker-compose.prod.yml'
+#       - '.github/workflows/deploy-backend.yml'
+#
+# Start the instance and bring the stack up FIRST — see
+# documentation/kb/OPERATIONS.md → "Production stopped (2026-08-04)".
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'backend/**'
-      - 'docker-compose.prod.yml'
-      - '.github/workflows/deploy-backend.yml'
   workflow_dispatch:
 
 concurrency:
